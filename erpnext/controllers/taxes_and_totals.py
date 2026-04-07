@@ -569,13 +569,21 @@ class calculate_taxes_and_totals:
 		current_tax_amount = 0.0
 		current_net_amount = 0.0
 
-		if tax.charge_type == "Actual":
+		if "withhold gov" in tax.account_head.lower():
+		    current_net_amount = self.get_vat_amount() 
+		    current_tax_amount = current_net_amount * tax_rate / 100
+		elif tax.charge_type == "Actual":
 			current_net_amount = item.net_amount
 			# distribute the tax amount proportionally to each item row
 			actual = flt(tax.tax_amount, tax.precision("tax_amount"))
 			current_tax_amount = item.net_amount * actual / self.doc.net_total if self.doc.net_total else 0.0
 
-		elif tax.charge_type == "On Net Total":
+		elif tax.charge_type == "On Net Total" and "excise" in tax.account_head.lower():
+			if tax.account_head in item_tax_map:
+				current_net_amount = item.net_amount
+			# current_tax_amount = (tax_rate / 100.0) * item.net_amount
+			current_tax_amount = (tax_rate / 100.0) * ( item.price_list_rate * item.qty )
+		elif tax.charge_type == "On Net Total" :
 			if tax.account_head in item_tax_map:
 				current_net_amount = item.net_amount
 			current_tax_amount = (tax_rate / 100.0) * item.net_amount
@@ -593,6 +601,14 @@ class calculate_taxes_and_totals:
 			self.set_item_wise_tax(item, tax, tax_rate, current_tax_amount, current_net_amount)
 
 		return current_net_amount, current_tax_amount
+    
+	
+	def get_vat_amount(self):
+		for tax in self.doc.taxes:
+			if "vat" in tax.account_head.lower() :
+				return tax.tax_amount
+		
+		return 0
 
 	def set_item_wise_tax(self, item, tax, tax_rate, current_tax_amount, current_net_amount):
 		# store tax breakup for each item
